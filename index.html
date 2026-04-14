@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <style>
+        :root { --accent: #00f2ff; --pink: #ff00ea; --gold: #d4a76a; --danger: #ff0000; --nova: #ffffff; --void: #a04dff; }
+        body { margin: 0; background: #000; overflow: hidden; font-family: 'Inter', sans-serif; cursor: crosshair; }
+        canvas { display: block; }
+        
+        #ui {
+            position: absolute; top: 25px; width: 100%;
+            display: flex; justify-content: center; gap: 8px; flex-wrap: wrap;
+            z-index: 100; transition: 0.8s cubic-bezier(0.4, 0, 0.2, 1); padding: 0 40px; box-sizing: border-box;
+        }
+
+        #ui.shattered { transform: translateY(120vh) rotate(20deg); opacity: 0; pointer-events: none; }
+
+        .btn {
+            padding: 8px 12px; background: rgba(0,0,0,0.8);
+            border: 1px solid rgba(255,255,255,0.15); border-radius: 4px;
+            color: #fff; cursor: pointer; font-weight: 900; font-size: 10px;
+            text-transform: uppercase; letter-spacing: 1px; transition: 0.2s;
+            backdrop-filter: blur(10px); outline: none;
+        }
+
+        .btn:hover { border-color: #fff; transform: translateY(-2px); }
+        .active { background: #fff !important; color: #000 !important; box-shadow: 0 0 20px currentColor !important; border-color: #fff !important; }
+
+        .btn-dest { background: var(--danger); border: none; font-weight: 900; animation: pulse 1s infinite; }
+        @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.7; } }
+
+        #msg-container {
+            position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+            pointer-events: none; z-index: 50;
+        }
+        .msg { 
+            color: white; font-size: 8vw; font-weight: 900; opacity: 0; 
+            letter-spacing: 40px; transition: 2s;
+        }
+        
+        #flash {
+            position: fixed; inset: 0; background: white; opacity: 0; z-index: 1000; pointer-events: none;
+        }
+    </style>
+</head>
+<body>
+    <div id="flash"></div>
+    <div id="msg-container"><div class="msg" id="t">VOID</div></div>
+    <div id="ui">
+        <button class="btn" onclick="toggle(this, 'gold')">1. Gold Theme</button>
+        <button class="btn" onclick="toggle(this, 'blur')">2. Blur</button>
+        <button class="btn" onclick="toggle(this, 'bloom')">3. Bloom</button>
+        <button class="btn" onclick="toggle(this, 'parallax')">4. Parallax</button>
+        <button class="btn" onclick="toggle(this, 'vortex')">5. Vortex</button>
+        <button class="btn" style="color:var(--void);" onclick="toggle(this, 'hole')">6. Black Hole</button>
+        <button class="btn" onclick="toggle(this, 'rave')">7. Rave</button>
+        <button class="btn" onclick="toggle(this, 'warp')">8. Warp</button>
+        <button class="btn" style="color:#fff;" onclick="toggle(this, 'nova')">9. Super-Nova</button>
+        <button class="btn" style="color:#ffcc00;" onclick="toggle(this, 'solar')">10. Solar System</button>
+        <button class="btn btn-dest" onclick="terminate()">11. TERMINATE</button>
+    </div>
+    <canvas id="g"></canvas>
+
+    <script>
+        const c = document.getElementById('g'), ctx = c.getContext('2d');
+        const tMsg = document.getElementById('t');
+        let w, h, stars = [], tick = 0, end = false, crunch = 0;
+        let mouse = { x: 0, y: 0 };
+        let m = { gold:0, blur:0, bloom:0, parallax:0, vortex:0, hole:0, rave:0, warp:0, nova:0, solar:0 };
+
+        function init() {
+            w = c.width = window.innerWidth; h = c.height = window.innerHeight;
+            stars = Array.from({length: 1500}, () => ({
+                a: Math.random()*Math.PI*2, d: Math.random()*(w*0.7), s: 0.0005+Math.random()*0.002, z: 1+Math.random()*1.5
+            }));
+        }
+
+        function toggle(btn, mode) {
+            m[mode] = !m[mode];
+            btn.classList.toggle('active');
+        }
+
+        function terminate() {
+            end = true;
+            document.getElementById('ui').classList.add('shattered');
+            tMsg.style.opacity = "1";
+            setTimeout(() => {
+                document.getElementById('flash').style.opacity = "1";
+                setTimeout(() => location.reload(), 1000);
+            }, 4500);
+        }
+
+        window.addEventListener('mousemove', e => {
+            if (m.parallax && !end) {
+                mouse.x = (e.clientX - w/2)*0.1; mouse.y = (e.clientY - h/2)*0.1;
+            } else { mouse.x = 0; mouse.y = 0; }
+        });
+
+        function draw() {
+            tick++;
+            if (end) crunch += 0.015;
+            
+            let alpha = end ? 0.3 : (m.blur ? 0.08 : 0.25);
+            ctx.fillStyle = `rgba(0,0,0,${alpha})`;
+            ctx.fillRect(0, 0, w, h);
+
+            const mx = w/2 + mouse.x, my = h/2 + mouse.y;
+
+            stars.forEach(s => {
+                let px = mx + Math.cos(s.a) * s.d;
+                let py = my + Math.sin(s.a) * s.d * (m.warp ? 0.1 : 0.45);
+
+                if (end) {
+                    s.d *= (0.985 - crunch * 0.001);
+                    s.a += 0.04 + crunch * 0.01;
+                }
+                
+                if (m.hole && !end) s.d *= 0.99;
+                if (m.vortex && !end) s.a += (150 / s.d) * 0.01;
+                if (m.nova && !end) s.d += (600 / s.d) * 2;
+
+                s.a += s.s * (m.warp ? 50 : (m.rave ? 25 : 1.2));
+                
+                let nx = mx + Math.cos(s.a) * s.d;
+                let ny = my + Math.sin(s.a) * s.d * (m.warp ? 0.1 : 0.45);
+                
+                ctx.strokeStyle = end ? "#fff" : (m.nova ? "#fff" : (m.hole && s.d < 100 ? "#a04dff" : (m.gold ? "#d4a76a" : "#00f2ff")));
+                if (m.rave && !end) ctx.strokeStyle = `hsl(${(tick + s.d)%360}, 100%, 70%)`;
+                
+                ctx.lineWidth = s.z;
+                ctx.beginPath();
+                ctx.moveTo(px, py);
+                ctx.lineTo(nx, ny);
+                ctx.stroke();
+            });
+
+            if (!end || crunch < 3) {
+                if (m.bloom || m.nova || end) ctx.globalCompositeOperation = 'screen';
+                let sz = end ? (10 + crunch * 30) : (m.nova ? 200 : 120);
+                
+                let g = ctx.createRadialGradient(mx, my, 0, mx, my, sz * 2);
+                g.addColorStop(0, '#fff');
+                g.addColorStop(0.2, end ? '#fff' : (m.gold ? '#d4a76a' : '#00f2ff'));
+                g.addColorStop(1, 'transparent');
+                
+                ctx.fillStyle = g;
+                ctx.beginPath(); ctx.arc(mx, my, sz * 4, 0, Math.PI*2); ctx.fill();
+                ctx.globalCompositeOperation = 'source-over';
+            }
+
+            requestAnimationFrame(draw);
+        }
+
+        window.onresize = init; init(); draw();
+    </script>
+</body>
+</html>
